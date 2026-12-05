@@ -5,7 +5,9 @@ import { Titulo } from "@/components/ui";
 import { ROTULOS2, hojeISO } from "@/lib/format";
 import { JanelaBotao } from "@/components/janela";
 import { baixarAgenda, lerAgenda } from "@/lib/ics";
-import { AgendaLigada, LigarGoogle } from "./google";
+import { AdicionarAgenda, ComoPegarLink, EditarAgenda, LigarGoogleGeral } from "./google";
+import { tirarAgenda } from "./actions";
+import { BotaoExcluir } from "@/components/acoes";
 import { CORES_AGENDA } from "@/lib/cores-agenda";
 import { perfilAtual } from "@/lib/perfil";
 
@@ -59,7 +61,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   const antigoMes = txt("mes"); // links antigos usavam ?mes=AAAA-MM
   const ref = /^\d{4}-\d{2}-\d{2}$/.test(txt("d") ?? "") ? txt("d")! : antigoMes && /^\d{4}-\d{2}$/.test(antigoMes) ? `${antigoMes}-01` : hoje;
   const resp = txt("resp");
-  const ag = txt("ag"); // null = todas, "sistema" = só do sistema, ou o id de uma agenda do Google
+  const ag = txt("ag"); // null = agenda geral da São João, ou o id de uma agenda separada (ex.: Andreina)
 
   let inicio: string, fim: string;
   if (vista === "mes") {
@@ -91,8 +93,14 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   };
 
   const supabase = await createClient();
-  const ehAdmin = (await perfilAtual())?.papel === "admin";
-  const verSistema = ag === null || ag === "sistema";
+  const perfil = await perfilAtual();
+  const ehAdmin = perfil?.papel === "admin";
+  // cada agenda separada só mostra o Google Agenda dela; a geral mostra o sistema e o Google da empresa
+  const { data: agendas } = await supabase.from("agendas_google").select("id, nome, url, cor, geral, user_id").order("criado_em");
+  const separadas = (agendas ?? []).filter((a) => !a.geral).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const daEmpresa = (agendas ?? []).filter((a) => a.geral);
+  const atual = separadas.find((a) => a.id === ag) ?? null;
+  const verSistema = !atual;
   let qm = supabase
     .from("pedido_marcos")
     .select("id, tipo, previsto, realizado, pedido_id, responsavel:responsavel_id(nome), pedidos!inner(numero, status, clientes(nome))")
@@ -106,17 +114,15 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
     qn = qn.eq("vendedor_id", resp);
   }
   const vazio = Promise.resolve({ data: [] as never[] });
-  const [{ data: marcos }, { data: chamados }, { data: negs }, { data: pessoas }, { data: agendas }] = await Promise.all([
+  const [{ data: marcos }, { data: chamados }, { data: negs }, { data: pessoas }] = await Promise.all([
     verSistema ? qm : vazio,
     verSistema ? qc : vazio,
     verSistema ? qn : vazio,
     supabase.from("parceiros").select("id, nome, tipo").in("tipo", ["montador", "vendedor"]).eq("ativo", true).order("nome"),
-    // agendas do Google da empresa: toda a equipe vê, só o administrador liga e desliga
-    supabase.from("agendas_google").select("id, nome, url, cor").order("criado_em"),
   ]);
 
   // compromissos do Google Agenda: baixados na hora, direto do Google (só as agendas filtradas)
-  const visiveis = resp || ag === "sistema" ? [] : (agendas ?? []).filter((a) => !ag || a.id === ag);
+  const visiveis = atual ? [atual] : resp ? [] : daEmpresa;
   const arquivos = await Promise.all(visiveis.map((a) => baixarAgenda(a.url)));
   const comFalha = visiveis.filter((_, i) => !arquivos[i]).map((a) => a.nome);
   const doGoogle = arquivos.flatMap((t, i) => (t ? lerAgenda(t, inicio, fim).map((e) => ({ ...e, agenda: visiveis[i] })) : []));
@@ -156,7 +162,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
       data: g.data,
       hora: g.hora ?? undefined,
       titulo: g.titulo,
-      sub: [g.agenda.nome, g.local].filter(Boolean).join(" · "),
+      sub: [atual ? "" : g.agenda.nome, g.local].filter(Boolean).join(" · "),
       cor: g.agenda.cor as string,
       href: `https://calendar.google.com/calendar/r/day/${g.data.replaceAll("-", "/")}`,
       tipo: "google" as const,
@@ -167,7 +173,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
 
   // a legenda só mostra o que tem compromisso no período
   const temTipo = new Set(eventos.map((e) => e.tipo));
-  const agendasComEvento = (agendas ?? []).filter((a) => doGoogle.some((g) => g.agenda.id === a.id));
+  const agendasComEvento = (atual ? [] : daEmpresa).filter((a) => doGoogle.some((g) => g.agenda.id === a.id));
   const usadas = new Set((agendas ?? []).map((a) => a.cor));
   const proximaCor = CORES_AGENDA.find((c) => !usadas.has(c.cor))?.cor;
   const estilo = (e: Evento) => (e.cor ? { backgroundColor: `${e.cor}1f`, color: e.cor, boxShadow: `inset 3px 0 0 ${e.cor}` } : undefined);
@@ -185,32 +191,54 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
 
   return (
     <>
+      {/* uma aba para cada agenda: a geral da São João abre primeiro */}
+      <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-stone-200 text-sm print:hidden" aria-label="Agendas">
+        {[{ id: null as string | null, nome: "São João", cor: null as string | null }, ...separadas].map((a) => {
+          const sel = (atual?.id ?? null) === a.id;
+          return (
+            <Link key={a.id ?? "geral"} href={link({ ag: a.id, resp: null })} aria-current={sel ? "page" : undefined} className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 font-medium transition ${sel ? "border-violeta text-stone-900" : "border-transparent text-stone-500 hover:text-stone-900"}`}>
+              {a.cor && <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: a.cor }} />}
+              {a.nome}
+            </Link>
+          );
+        })}
+      </nav>
       <Titulo
-        sub="Medições, entregas, montagens, assistência, retornos de venda e o Google Agenda da empresa"
+        sub={atual ? `Compromissos do Google Agenda de ${atual.nome}, separados da agenda geral` : "Agenda geral: medições, entregas, montagens, assistência, retornos de venda e compromissos da São João"}
         acao={
-          ehAdmin ? (
-            <JanelaBotao rotulo={agendas?.length ? "Google Agenda" : "Ligar Google Agenda"} titulo="Google Agenda" descricao="Os compromissos do Google aparecem aqui para toda a equipe, junto com os do sistema." variante="secundario" icone="mais" largura="md">
-              <div className="flex flex-col gap-5">
-                {!!agendas?.length && (
-                  <div>
-                    <div className="mb-2 text-xs font-medium text-stone-600">Agendas ligadas</div>
-                    <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200">
-                      {agendas.map((a) => <AgendaLigada key={a.id} id={a.id} nome={a.nome} cor={a.cor} falhou={comFalha.includes(a.nome)} />)}
-                    </ul>
-                  </div>
-                )}
-                <ol className="list-decimal space-y-1.5 rounded-lg bg-stone-50 p-4 pl-8 text-sm text-stone-700">
-                  <li>No computador, entre no Gmail com o e-mail da agenda e abra <a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noreferrer" className="font-medium text-violeta hover:underline">as configurações do Google Agenda</a>.</li>
-                  <li>Na coluna da esquerda, em <b>Configurações das minhas agendas</b>, clique no nome da agenda.</li>
-                  <li>Desça até <b>Integrar agenda</b> e copie o <b>Endereço secreto no formato iCal</b>.</li>
-                  <li>Cole o endereço abaixo, dê um nome, escolha a cor e clique em <b>Ligar agenda</b>.</li>
-                </ol>
-                <div className="text-xs font-medium text-stone-600">{agendas?.length ? "Ligar outra agenda" : "Ligar agenda"}</div>
-                <LigarGoogle proximaCor={proximaCor} />
-                <p className="text-xs text-stone-500">Toda a equipe vê esses compromissos na Agenda. O sistema apenas lê os compromissos, não muda nada no Google. Novos compromissos podem levar alguns minutos para aparecer.</p>
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {atual ? (
+              <JanelaBotao rotulo="Configurar agenda" titulo={`Agenda de ${atual.nome}`} variante="secundario" icone="lapis" largura="md" aviso={null}>
+                <div className="flex flex-col gap-5">
+                  <EditarAgenda id={atual.id} nome={atual.nome} cor={atual.cor} falhou={comFalha.length > 0} />
+                  {(ehAdmin || atual.user_id === perfil?.user_id) && (
+                    <div className="border-t border-stone-100 pt-4">
+                      <BotaoExcluir acao={tirarAgenda.bind(null, atual.id)} rotulo="Tirar agenda" titulo={`Tirar a agenda de ${atual.nome}?`} detalhe="Ela sai do sistema. Nada é apagado no Google Agenda." aviso="Agenda tirada" depois="/agenda" />
+                    </div>
+                  )}
+                </div>
+              </JanelaBotao>
+            ) : (
+              <JanelaBotao rotulo="Google Agenda da São João" titulo="Google Agenda da São João" descricao="Os compromissos desse Google Agenda aparecem na agenda geral, junto com os do sistema." variante="secundario" icone="lapis" largura="md" aviso={null}>
+                <div className="flex flex-col gap-5">
+                  {daEmpresa.map((a) => (
+                    <div key={a.id} className="flex flex-col gap-3 rounded-lg border border-stone-200 p-3">
+                      <EditarAgenda id={a.id} nome={a.nome} cor={a.cor} falhou={comFalha.includes(a.nome)} trocarLink={false} />
+                      {(ehAdmin || a.user_id === perfil?.user_id) && (
+                        <div><BotaoExcluir acao={tirarAgenda.bind(null, a.id)} rotulo="Desligar" titulo={`Desligar ${a.nome}?`} detalhe="Os compromissos saem da agenda geral. Nada é apagado no Google Agenda." aviso="Desligado" /></div>
+                      )}
+                    </div>
+                  ))}
+                  <ComoPegarLink botao="Ligar agenda" />
+                  <div className="text-xs font-medium text-stone-600">{daEmpresa.length ? "Ligar outro Google Agenda" : "Ligar Google Agenda"}</div>
+                  <LigarGoogleGeral proximaCor={proximaCor} />
+                </div>
+              </JanelaBotao>
+            )}
+            <JanelaBotao rotulo="Adicionar agenda" titulo="Adicionar agenda" descricao="Uma agenda separada (ex.: Andreina, Douglas), com os compromissos do Google Agenda da pessoa. Ela ganha um botão próprio aqui em cima." icone="mais" largura="md" aviso={null}>
+              <AdicionarAgenda proximaCor={proximaCor} />
             </JanelaBotao>
-          ) : undefined
+          </div>
         }
       >
         Agenda
@@ -235,22 +263,15 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             ))}
           </div>
         </div>
-        <form className="flex flex-wrap items-center gap-2">
+        {!atual && <form className="flex flex-wrap items-center gap-2">
           {vista !== "semana" && <input type="hidden" name="vista" value={vista} />}
           <input type="hidden" name="d" value={ref} />
-          {!!agendas?.length && (
-            <select name="ag" defaultValue={ag ?? ""} className="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm">
-              <option value="">Todas as agendas</option>
-              <option value="sistema">Só do sistema</option>
-              {agendas.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-            </select>
-          )}
           <select name="resp" defaultValue={resp ?? ""} className="rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm">
             <option value="">Toda a equipe</option>
             {pessoas?.map((p) => <option key={p.id} value={p.id}>{p.nome} ({ROTULOS2.tipoParceiro[p.tipo as keyof typeof ROTULOS2.tipoParceiro].toLowerCase()})</option>)}
           </select>
           <button className="rounded-full bg-marinho px-4 py-1.5 text-sm font-semibold text-white">Filtrar</button>
-        </form>
+        </form>}
       </div>
 
       <div className="mb-3 flex flex-wrap gap-4 text-xs text-stone-500">
