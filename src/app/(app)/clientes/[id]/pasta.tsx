@@ -1,6 +1,6 @@
 import { Cartao, Selo, inputCls, estiloBotao } from "@/components/ui";
 import { JanelaBotao } from "@/components/janela";
-import { BotaoExcluir } from "@/components/acoes";
+import { BotaoExcluir, FormAuto } from "@/components/acoes";
 import { Icone } from "@/components/icones";
 import { dataHora, hojeISO } from "@/lib/format";
 import { TIPOS_DOCUMENTO, tamanhoLegivel, type TipoDocumento } from "@/lib/documentos";
@@ -160,7 +160,7 @@ function Atendimento({ clienteId, processo }: { clienteId: string; processo: Pro
         </div>
         {vencido && <Selo cor="red">prazo vencido</Selo>}
       </div>
-      <form action={salvarAtendimento.bind(null, clienteId)} className="grid gap-3 md:grid-cols-12">
+      <FormAuto acao={salvarAtendimento.bind(null, clienteId)} className="grid gap-3 md:grid-cols-12">
         <Campo rotulo="Situação" className="md:col-span-4">
           <select name="atendimento_situacao" defaultValue={a.situacao ?? ""} className={inputCls}>
             <option value="">—</option>
@@ -177,7 +177,7 @@ function Atendimento({ clienteId, processo }: { clienteId: string; processo: Pro
           <input type="date" name="atendimento_prazo" defaultValue={a.prazo ?? ""} className={inputCls} />
         </Campo>
         <div className="flex items-end md:col-span-2"><Botao type="submit">Salvar</Botao></div>
-      </form>
+      </FormAuto>
     </Cartao>
   );
 }

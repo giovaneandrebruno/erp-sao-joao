@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Botao, Campo, Selo, Tabela, Titulo, inputCls } from "@/components/ui";
 import { ROTULOS2, decimal, pct } from "@/lib/format";
 import { alternarAtivo, atualizarParceiro, atualizarPerfil, criarParceiro, excluirParceiro } from "./actions";
-import { AcoesLinha, BotaoCancelar, BotaoExcluir, JanelaEditar, LinkEditar } from "@/components/acoes";
+import { AcoesLinha, BotaoCancelar, BotaoExcluir, JanelaEditar, LinkEditar, FormAuto } from "@/components/acoes";
 import { NovoUsuario } from "./novo-usuario";
 import { ROTULO_PAPEL } from "@/lib/acesso";
 import { perfilAtual } from "@/lib/perfil";
@@ -77,7 +77,7 @@ export default async function EquipePage({ searchParams }: PageProps<"/equipe">)
           {perfis?.map((u) => (
             <tr key={u.user_id}>
               <td colSpan={5} className="py-2">
-                <form action={atualizarPerfil.bind(null, u.user_id)} className="grid items-center gap-3 md:grid-cols-[1.4fr_1fr_1.2fr_1fr_auto]">
+                <FormAuto acao={atualizarPerfil.bind(null, u.user_id)} className="grid items-center gap-3 md:grid-cols-[1.4fr_1fr_1.2fr_1fr_auto]">
                   <span className="text-sm font-medium">{u.email}{u.user_id === eu?.user_id && <span className="ml-2 text-xs text-stone-400">(você)</span>}</span>
                   <input name="nome" defaultValue={u.nome ?? ""} placeholder="nome" className={inputCls} />
                   <select name="papel" defaultValue={u.papel} className={inputCls}>
@@ -88,7 +88,7 @@ export default async function EquipePage({ searchParams }: PageProps<"/equipe">)
                     {parceiros?.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
                   </select>
                   <button className="text-sm font-medium text-madeira-700 hover:underline">salvar</button>
-                </form>
+                </FormAuto>
               </td>
             </tr>
           ))}

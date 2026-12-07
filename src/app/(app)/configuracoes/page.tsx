@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { FormAuto } from "@/components/acoes";
 import { Botao, Campo, Cartao, Titulo, estiloBotao, inputCls } from "@/components/ui";
 import { dataHora } from "@/lib/format";
 import { salvarConfiguracoes } from "./actions";
@@ -100,7 +101,7 @@ export default async function ConfiguracoesPage() {
           </details>
         </Cartao>
       )}
-      <form action={salvarConfiguracoes} className="flex flex-col gap-6">
+      <FormAuto acao={salvarConfiguracoes} className="flex flex-col gap-6">
         <Cartao>
           <h2 className="mb-4 font-semibold">Dados da empresa</h2>
           <p className="mb-4 text-sm text-stone-500">Aparecem no orçamento e no contrato.</p>
@@ -194,7 +195,7 @@ export default async function ConfiguracoesPage() {
         </Cartao>
 
         <div><Botao type="submit">Salvar configurações</Botao></div>
-      </form>
+      </FormAuto>
     </>
   );
 }

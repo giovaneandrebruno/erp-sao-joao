@@ -7,7 +7,7 @@ import { enderecoDoSite } from "@/lib/site";
 import { Copiar } from "@/components/copiar";
 import { adicionarItem, aprovar, atualizarItem, atualizarOrcamento, mudarStatus, removerItem } from "../actions";
 import { ProcurarProduto } from "../procurar";
-import { AcoesLinha, BotaoCancelar, BotaoExcluir, JanelaEditar, LinkEditar } from "@/components/acoes";
+import { AcoesLinha, BotaoCancelar, BotaoExcluir, JanelaEditar, LinkEditar, FormAuto } from "@/components/acoes";
 import { CamposOrcamento } from "../campos";
 import { Previsao } from "../previsao";
 import { CalculadoraMargem } from "../margem";
@@ -196,12 +196,12 @@ export default async function OrcamentoPage({ params, searchParams }: PageProps<
 
       <h2 className="mb-3 text-lg font-semibold">Dados do orçamento</h2>
       <Cartao>
-        <form action={atualizarOrcamento.bind(null, id)} className="grid gap-4 md:grid-cols-6">
+        <FormAuto acao={atualizarOrcamento.bind(null, id)} className="grid gap-4 md:grid-cols-6">
           <fieldset disabled={!editavel} className="contents">
             <CamposOrcamento o={{ ...o, solicitado_em: extra?.solicitado_em ?? null }} parceiros={parceiros ?? []} />
             {editavel && <div className="md:col-span-6"><Botao type="submit">Salvar</Botao></div>}
           </fieldset>
-        </form>
+        </FormAuto>
       </Cartao>
 
       {(() => {

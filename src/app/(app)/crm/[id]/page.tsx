@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FormAuto } from "@/components/acoes";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Botao, Campo, Cartao, Selo, Titulo, inputCls } from "@/components/ui";
@@ -36,7 +37,7 @@ export default async function NegociacaoPage({ params }: PageProps<"/crm/[id]">)
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Cartao className="lg:col-span-2">
-          <form action={atualizarNegociacao.bind(null, id)} className="grid gap-4 md:grid-cols-6">
+          <FormAuto acao={atualizarNegociacao.bind(null, id)} className="grid gap-4 md:grid-cols-6">
             <Campo rotulo="O que o cliente quer" className="md:col-span-4"><input name="titulo" defaultValue={n.titulo} className={inputCls} /></Campo>
             <Campo rotulo="Etapa" className="md:col-span-2">
               <select name="etapa" defaultValue={n.etapa} className={inputCls}>
@@ -46,7 +47,7 @@ export default async function NegociacaoPage({ params }: PageProps<"/crm/[id]">)
             <CamposNegociacao n={n} parceiros={parceiros ?? []} />
             <Campo rotulo="Motivo da perda (se perdido)" className="md:col-span-6"><input name="motivo_perda" defaultValue={n.motivo_perda ?? ""} placeholder="Preço, prazo, fechou com concorrente..." className={inputCls} /></Campo>
             <div className="md:col-span-6"><Botao type="submit">Salvar</Botao></div>
-          </form>
+          </FormAuto>
         </Cartao>
 
         <Cartao>
