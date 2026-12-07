@@ -9,7 +9,7 @@ import { Previsao } from "../../orcamentos/previsao";
 import { JanelaBotao } from "@/components/janela";
 import { SeloStatus } from "../../producao/componentes";
 import { perfilAtual } from "@/lib/perfil";
-import { BotaoExcluir } from "@/components/acoes";
+import { BotaoExcluir, FormAuto } from "@/components/acoes";
 import { adicionarMaterial, removerMaterial, salvarEntrega, salvarSatisfacao } from "../materiais-entrega";
 import { ImportarMateriais } from "./importar-materiais";
 import { FotosEntrega } from "./fotos-entrega";
@@ -118,7 +118,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
       </p>
 
       <Cartao className="mb-8">
-        <form action={mudarStatusPedido.bind(null, id)} className="flex flex-wrap items-end gap-4">
+        <FormAuto acao={mudarStatusPedido.bind(null, id)} className="flex flex-wrap items-end gap-4">
           <Campo rotulo="Status">
             <select name="status" defaultValue={p.status} className={inputCls}>
               {Object.entries(ROTULOS.statusPedido).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
@@ -128,14 +128,14 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
             <input type="date" name="data_entrega_prevista" defaultValue={p.data_entrega_prevista ?? ""} className={inputCls} />
           </Campo>
           <Botao type="submit">Salvar</Botao>
-        </form>
+        </FormAuto>
       </Cartao>
 
       {p.status === "cancelado" && (
         <Cartao className="mb-8">
           <h3 className="mb-1 font-semibold">Motivo do cancelamento</h3>
           {extra?.cancelamento_motivo && <p className="mb-3 text-sm text-stone-700">{extra.cancelamento_motivo}</p>}
-          <form action={salvarMotivoCancelamento.bind(null, id)} className="flex flex-wrap items-end gap-4">
+          <FormAuto acao={salvarMotivoCancelamento.bind(null, id)} className="flex flex-wrap items-end gap-4">
             <Campo rotulo="Motivo *">
               <select name="motivo" required defaultValue="" className={inputCls}>
                 <option value="" disabled>Escolha</option>
@@ -146,7 +146,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
               <input name="detalhe" placeholder="O que o cliente disse, onde comprou, valor..." className={inputCls} />
             </Campo>
             <Botao type="submit" variante="secundario">Salvar motivo</Botao>
-          </form>
+          </FormAuto>
         </Cartao>
       )}
 
@@ -190,7 +190,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
             ) : null}
           </div>
         )}
-        <form action={salvarDatasLimite.bind(null, id)} className="mt-5 flex flex-wrap items-end gap-4 border-t border-stone-100 pt-4">
+        <FormAuto acao={salvarDatasLimite.bind(null, id)} className="mt-5 flex flex-wrap items-end gap-4 border-t border-stone-100 pt-4">
           <Campo rotulo="DLP: limite para o cliente assinar o executivo">
             <div className="flex items-center gap-2">
               <input type="date" name="data_limite_assinatura" defaultValue={extra?.data_limite_assinatura ?? ""} className={inputCls} />
@@ -204,7 +204,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
             </div>
           </Campo>
           <Botao type="submit" variante="secundario">Salvar datas</Botao>
-        </form>
+        </FormAuto>
       </Cartao>
 
       <div className="mb-8 grid gap-6 lg:grid-cols-2">
@@ -269,7 +269,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
                 <Selo cor={prog.completo ? "green" : prog.feitos ? "amber" : "stone"}>{prog.feitos} de {prog.total}</Selo>
               </div>
               <p className="mb-3 text-xs text-stone-500">{CHECKLISTS[c].periodo}{c === "finalizacao_obra" ? ` · ${fotosEntrega.length} foto(s) da entrega` : ""}</p>
-              <form action={salvarChecklist.bind(null, id, c)} className="flex flex-col gap-2">
+              <FormAuto acao={salvarChecklist.bind(null, id, c)} className="flex flex-col gap-2">
                 {CHECKLISTS[c].itens.map((item) => (
                   <label key={item} className="flex items-start gap-2 text-sm">
                     <input type="checkbox" name={`item:${item}`} value="1" defaultChecked={Boolean(marcasChecklists[c]?.[item])} className="mt-0.5 h-4 w-4 shrink-0 accent-[#e37f33]" />
@@ -277,7 +277,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
                   </label>
                 ))}
                 <Botao type="submit" variante="secundario" className="mt-2 self-end">Salvar</Botao>
-              </form>
+              </FormAuto>
             </Cartao>
           );
         })}
@@ -430,7 +430,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
         </div>
       </div>
       <Cartao className="mb-8">
-        <form action={salvarEntrega.bind(null, id)} className="flex flex-col gap-4">
+        <FormAuto acao={salvarEntrega.bind(null, id)} className="flex flex-col gap-4">
           <div className="grid gap-2 sm:grid-cols-2">
             {itensChecklist.map((item) => (
               <label key={item} className="flex items-center gap-2 text-sm">
@@ -448,7 +448,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
             </Campo>
             <div className="flex items-end md:col-span-2"><Botao type="submit">Salvar</Botao></div>
           </div>
-        </form>
+        </FormAuto>
         {(urlsEntrega?.length ?? 0) > 0 && (
           <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6">
             {urlsEntrega!.map((u) => u.signedUrl && (
@@ -507,7 +507,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
             })()}
           </div>
           <Cartao className="mb-8">
-            <form action={salvarSatisfacao.bind(null, id)} className="grid gap-3 md:grid-cols-12">
+            <FormAuto acao={salvarSatisfacao.bind(null, id)} className="grid gap-3 md:grid-cols-12">
               <Campo rotulo="Nota do cliente (0 a 10)" className="md:col-span-3">
                 <select name="satisfacao_nota" defaultValue={extra?.satisfacao_nota ?? ""} className={inputCls}>
                   <option value="">Ainda sem resposta</option>
@@ -518,7 +518,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
                 <input name="satisfacao_comentario" defaultValue={extra?.satisfacao_comentario ?? ""} className={inputCls} />
               </Campo>
               <div className="flex items-end md:col-span-2"><Botao type="submit">Salvar</Botao></div>
-            </form>
+            </FormAuto>
             {extra?.satisfacao_em && <p className="mt-2 text-xs text-stone-500">Respondida em {data(extra.satisfacao_em)}.</p>}
           </Cartao>
         </>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FormAuto } from "@/components/acoes";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Botao, Indicador, Selo, Tabela, Titulo, inputCls } from "@/components/ui";
@@ -53,7 +54,7 @@ export default async function InventarioDetalhe({ params }: PageProps<"/estoque/
         <Indicador rotulo="Ordem da folha" valor={<span className="font-sans text-base">Por local e nome</span>} sub="Para contar andando pelo depósito" />
       </div>
 
-      <form action={salvarContagem.bind(null, id)}>
+      <FormAuto acao={salvarContagem.bind(null, id)}>
         <Tabela cabecalho={["Local", "Material", "Categoria", "Saldo no sistema", "Contado", "Diferença"]} vazio={!lista.length}>
           {lista.map((i) => {
             const d = dif(i);
@@ -80,7 +81,7 @@ export default async function InventarioDetalhe({ params }: PageProps<"/estoque/
             <Botao type="submit" formAction={concluirInventario.bind(null, id)}>Concluir e ajustar o saldo</Botao>
           </div>
         )}
-      </form>
+      </FormAuto>
     </>
   );
 }

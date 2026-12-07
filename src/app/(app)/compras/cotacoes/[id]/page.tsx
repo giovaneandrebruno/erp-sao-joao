@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Botao, Campo, Selo, Titulo, inputCls } from "@/components/ui";
 import { JanelaBotao } from "@/components/janela";
-import { BotaoExcluir } from "@/components/acoes";
+import { BotaoExcluir, FormAuto } from "@/components/acoes";
 import { Copiar } from "@/components/copiar";
 import { brl, data, linkWhats } from "@/lib/format";
 import { COR_COTACAO, COR_COMPRA, STATUS_COTACAO, STATUS_COMPRA, qtd, type StatusCompra, type StatusCotacao } from "@/lib/estoque";
@@ -110,7 +110,7 @@ export default async function CotacaoPage({ params }: PageProps<"/compras/cotaco
         </div>
       )}
 
-      <form action={salvarRespostas.bind(null, id)}>
+      <FormAuto acao={salvarRespostas.bind(null, id)}>
         <div className="vidro overflow-x-auto rounded-2xl">
           <table className="w-full text-left text-sm">
             <thead>
@@ -196,7 +196,7 @@ export default async function CotacaoPage({ params }: PageProps<"/compras/cotaco
           </div>
         )}
         {aberta && <p className="mt-2 text-right text-xs text-stone-500">Ao fechar, as respostas são salvas e os pedidos de compra são criados como rascunho para você conferir e enviar.</p>}
-      </form>
+      </FormAuto>
     </>
   );
 }

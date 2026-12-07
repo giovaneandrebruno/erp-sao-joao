@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FormAuto } from "@/components/acoes";
 import { JanelaBotao } from "@/components/janela";
 import { createClient } from "@/lib/supabase/server";
 import { Botao, Campo, Cartao, Selo, Titulo, inputCls } from "@/components/ui";
@@ -121,7 +122,7 @@ export default async function AssistenciaPage({ searchParams }: PageProps<"/assi
                 <span className="text-xs text-stone-400">aberto em {data(c.criado_em)}</span>
               </div>
               <p className="mb-3 text-sm">{c.descricao}</p>
-              <form action={atualizarChamado.bind(null, c.id)} className="grid gap-3 md:grid-cols-12">
+              <FormAuto acao={atualizarChamado.bind(null, c.id)} className="grid gap-3 md:grid-cols-12">
                 <Campo rotulo="Status" className="md:col-span-2">
                   <select name="status" defaultValue={c.status} className={inputCls}>
                     {Object.entries(ROTULOS2.statusChamado).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
@@ -137,7 +138,7 @@ export default async function AssistenciaPage({ searchParams }: PageProps<"/assi
                 <Campo rotulo="Solução / observações" className="md:col-span-6"><input name="solucao" defaultValue={c.solucao ?? ""} className={inputCls} /></Campo>
                 {camposTipo(c)}
                 <div className="flex items-end md:col-span-2"><Botao type="submit" variante="secundario">Salvar</Botao></div>
-              </form>
+              </FormAuto>
             </Cartao>
           );
         })}

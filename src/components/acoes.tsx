@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, useTransition, type ReactNode, type SyntheticEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icone } from "./icones";
@@ -256,5 +256,104 @@ function JanelaEditarDentro({
         {children}
       </div>
     </dialog>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Formulário que salva sozinho                                        */
+/* ------------------------------------------------------------------ */
+
+function retratoDoFormulario(form: HTMLFormElement) {
+  return JSON.stringify([...new FormData(form).entries()].map(([k, v]) => [k, typeof v === "string" ? v : v.name]));
+}
+
+/**
+ * Formulário de alteração que salva sozinho: ao trocar uma opção ou marcar um item
+ * salva na hora; ao digitar, salva quando a pessoa para de digitar ou sai do campo.
+ * O botão "Salvar" continua funcionando. Mostra "Salvo" (ou o erro) no canto da tela
+ * e não volta os campos para o valor antigo depois de salvar.
+ * Use só em formulários que alteram um registro que já existe (nada de criar ou redirecionar).
+ */
+export function FormAuto({
+  acao,
+  children,
+  className,
+  aviso = "Salvo automaticamente",
+  espera = 1200,
+}: {
+  acao: (form: FormData) => Promise<unknown>;
+  children: ReactNode;
+  className?: string;
+  aviso?: string;
+  /** Tempo (ms) depois da última tecla para salvar o que foi digitado. */
+  espera?: number;
+}) {
+  const ref = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+  const relogio = useRef<number | undefined>(undefined);
+  const salvo = useRef<string | null>(null);
+  const salvando = useRef(false);
+  const deNovo = useRef(false);
+
+  useEffect(() => {
+    if (ref.current) salvo.current = retratoDoFormulario(ref.current);
+    return () => window.clearTimeout(relogio.current);
+  }, []);
+
+  const salvar = async (pedidoPeloBotao: boolean) => {
+    window.clearTimeout(relogio.current);
+    const form = ref.current;
+    if (!form) return;
+    if (!form.checkValidity()) {
+      if (pedidoPeloBotao) form.reportValidity();
+      return;
+    }
+    const retrato = retratoDoFormulario(form);
+    if (retrato === salvo.current) {
+      if (pedidoPeloBotao) avisar("Já está salvo");
+      return;
+    }
+    if (salvando.current) { deNovo.current = true; return; }
+    salvando.current = true;
+    try {
+      const r = await acao(new FormData(form));
+      const erro = r && typeof r === "object" && "erro" in r ? (r as { erro?: string }).erro : typeof r === "string" && r !== "ok" ? r : null;
+      if (erro) avisar(erro, true);
+      else {
+        salvo.current = retrato;
+        avisar(pedidoPeloBotao ? "Salvo" : aviso);
+        router.refresh();
+      }
+    } catch (e) {
+      const msg = e instanceof Error && e.message && !e.message.includes("Server Components") ? e.message : "tente de novo";
+      avisar(`Não foi possível salvar: ${msg}`, true);
+    } finally {
+      salvando.current = false;
+      if (deNovo.current) { deNovo.current = false; void salvar(false); }
+    }
+  };
+
+  const agendar = (e: SyntheticEvent) => {
+    const alvo = e.target as HTMLElement;
+    // opções e caixas de marcar salvam na hora; o que se digita (texto, número, data) espera a pessoa parar
+    const digitando = (alvo instanceof HTMLInputElement && !["checkbox", "radio"].includes(alvo.type)) || alvo instanceof HTMLTextAreaElement;
+    window.clearTimeout(relogio.current);
+    if (digitando) relogio.current = window.setTimeout(() => void salvar(false), espera);
+    else void salvar(false);
+  };
+
+  return (
+    <form
+      ref={ref}
+      className={className}
+      onSubmit={(e) => { e.preventDefault(); void salvar(true); }}
+      onChange={agendar}
+      onBlur={(e) => {
+        // saiu do campo: salva o que foi digitado sem esperar
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) void salvar(false);
+      }}
+    >
+      {children}
+    </form>
   );
 }
