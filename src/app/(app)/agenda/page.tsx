@@ -5,7 +5,8 @@ import { Titulo } from "@/components/ui";
 import { ROTULOS2, hojeISO } from "@/lib/format";
 import { JanelaBotao } from "@/components/janela";
 import { baixarAgenda, lerAgenda } from "@/lib/ics";
-import { AdicionarAgenda, ComoPegarLink, EditarAgenda, LigarGoogleGeral } from "./google";
+import { AdicionarAgenda, ComoPegarLink, EditarAgenda, EditarAgendaGeral, LigarGoogleGeral, OrdemDasAgendas } from "./google";
+import { ordenarAbas } from "@/lib/agendas";
 import { tirarAgenda } from "./actions";
 import { BotaoExcluir } from "@/components/acoes";
 import { CORES_AGENDA } from "@/lib/cores-agenda";
@@ -96,8 +97,14 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   const perfil = await perfilAtual();
   const ehAdmin = perfil?.papel === "admin";
   // cada agenda separada só mostra o Google Agenda dela; a geral mostra o sistema e o Google da empresa
-  const { data: agendas } = await supabase.from("agendas_google").select("id, nome, url, cor, geral, user_id").order("criado_em");
-  const separadas = (agendas ?? []).filter((a) => !a.geral).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const [{ data: agendas }, { data: geral }] = await Promise.all([
+    supabase.from("agendas_google").select("id, nome, url, cor, geral, user_id, ordem").order("criado_em"),
+    supabase.from("agenda_geral").select("nome, cor, ordem").maybeSingle(),
+  ]);
+  const separadas = (agendas ?? []).filter((a) => !a.geral);
+  // abas na ordem escolhida pela equipe (sem escolha: a geral na frente e as outras em ordem alfabética)
+  const abaGeral = { id: null as string | null, nome: geral?.nome ?? "São João", cor: (geral?.cor ?? null) as string | null, ordem: geral?.ordem ?? 0 };
+  const abas = ordenarAbas([abaGeral, ...separadas.map((a) => ({ id: a.id as string | null, nome: a.nome as string, cor: a.cor as string | null, ordem: a.ordem as number | null }))]);
   const daEmpresa = (agendas ?? []).filter((a) => a.geral);
   const atual = separadas.find((a) => a.id === ag) ?? null;
   const verSistema = !atual;
@@ -191,9 +198,9 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
 
   return (
     <>
-      {/* uma aba para cada agenda: a geral da São João abre primeiro */}
+      {/* uma aba para cada agenda, na ordem escolhida; sem agenda escolhida abre a geral da São João */}
       <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-stone-200 text-sm print:hidden" aria-label="Agendas">
-        {[{ id: null as string | null, nome: "São João", cor: null as string | null }, ...separadas].map((a) => {
+        {abas.map((a) => {
           const sel = (atual?.id ?? null) === a.id;
           return (
             <Link key={a.id ?? "geral"} href={link({ ag: a.id, resp: null })} aria-current={sel ? "page" : undefined} className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 font-medium transition ${sel ? "border-violeta text-stone-900" : "border-transparent text-stone-500 hover:text-stone-900"}`}>
@@ -210,6 +217,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             {atual ? (
               <JanelaBotao rotulo="Configurar agenda" titulo={`Agenda de ${atual.nome}`} variante="secundario" icone="lapis" largura="md" aviso={null}>
                 <div className="flex flex-col gap-5">
+                  <OrdemDasAgendas abas={abas} />
                   <EditarAgenda id={atual.id} nome={atual.nome} cor={atual.cor} falhou={comFalha.length > 0} />
                   {(ehAdmin || atual.user_id === perfil?.user_id) && (
                     <div className="border-t border-stone-100 pt-4">
@@ -219,8 +227,11 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                 </div>
               </JanelaBotao>
             ) : (
-              <JanelaBotao rotulo="Google Agenda da São João" titulo="Google Agenda da São João" descricao="Os compromissos desse Google Agenda aparecem na agenda geral, junto com os do sistema." variante="secundario" icone="lapis" largura="md" aviso={null}>
+              <JanelaBotao rotulo="Configurar agenda" titulo={`Agenda ${abaGeral.nome}`} descricao="A agenda geral mostra os compromissos do sistema e do Google Agenda da empresa." variante="secundario" icone="lapis" largura="md" aviso={null}>
                 <div className="flex flex-col gap-5">
+                  <OrdemDasAgendas abas={abas} />
+                  <EditarAgendaGeral nome={abaGeral.nome} cor={abaGeral.cor} />
+                  <div className="border-t border-stone-100 pt-4 text-xs font-medium text-stone-600">Google Agenda da São João</div>
                   {daEmpresa.map((a) => (
                     <div key={a.id} className="flex flex-col gap-3 rounded-lg border border-stone-200 p-3">
                       <EditarAgenda id={a.id} nome={a.nome} cor={a.cor} falhou={comFalha.includes(a.nome)} trocarLink={false} />
