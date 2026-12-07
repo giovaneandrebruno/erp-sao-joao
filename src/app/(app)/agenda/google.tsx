@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useTransition } from "react";
 import { Botao, Campo, Erro, inputCls } from "@/components/ui";
+import { Icone } from "@/components/icones";
 import { avisar } from "@/components/acoes";
 import { JanelaBotao } from "@/components/janela";
 import { CORES_AGENDA } from "@/lib/cores-agenda";
-import { adicionarAgenda, editarAgenda, ligarGoogleGeral } from "./actions";
+import { adicionarAgenda, editarAgenda, editarAgendaGeral, ligarGoogleGeral, moverAgenda } from "./actions";
 
 /** Bolinhas de cor para escolher (rádio: funciona até sem JavaScript). */
 function EscolherCor({ atual, nome = "cor" }: { atual?: string; nome?: string }) {
@@ -169,5 +170,55 @@ export function EditarAgenda({ id, nome, cor, falhou, trocarLink = true }: { id:
       <Erro mensagem={msg === "ok" ? null : msg} />
       <div><Botao type="submit" variante="secundario" disabled={enviando}>{enviando ? "Salvando…" : "Salvar"}</Botao></div>
     </form>
+  );
+}
+
+/** Nome e cor da agenda geral da São João (a cor aparece na aba). */
+export function EditarAgendaGeral({ nome, cor }: { nome: string; cor: string | null }) {
+  const [msg, acao, enviando] = useActionState(editarAgendaGeral, null);
+  useEffect(() => { if (msg === "ok") avisar("Salvo"); }, [msg]);
+  return (
+    <form action={acao} data-manter-aberta className="flex flex-col gap-3">
+      <Campo rotulo="Nome da agenda">
+        <input name="nome" defaultValue={nome} required className={inputCls} />
+      </Campo>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs font-medium text-stone-600">Cor</span>
+        <EscolherCor atual={cor ?? undefined} />
+      </div>
+      <Erro mensagem={msg === "ok" ? null : msg} />
+      <div><Botao type="submit" variante="secundario" disabled={enviando}>{enviando ? "Salvando…" : "Salvar"}</Botao></div>
+    </form>
+  );
+}
+
+/** Lista das abas na ordem em que aparecem, com setas para mudar de lugar. */
+export function OrdemDasAgendas({ abas }: { abas: { id: string | null; nome: string; cor: string | null }[] }) {
+  const [movendo, iniciar] = useTransition();
+  const mover = (id: string | null, passo: -1 | 1) =>
+    iniciar(async () => {
+      const erro = await moverAgenda(id, passo);
+      if (erro) avisar(erro, true);
+    });
+  const seta = "rounded-md p-1 text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-medium text-stone-600">Ordem das agendas (a primeira fica na frente)</span>
+      <ol className={`flex flex-col divide-y divide-stone-100 rounded-lg border border-stone-200 text-sm ${movendo ? "opacity-60" : ""}`}>
+        {abas.map((a, i) => (
+          <li key={a.id ?? "geral"} className="flex items-center gap-2 px-3 py-2">
+            <span className="w-5 text-xs text-stone-400">{i + 1}.</span>
+            {a.cor && <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: a.cor }} />}
+            <span className="flex-1 font-medium text-stone-800">{a.nome}</span>
+            <button type="button" className={seta} disabled={movendo || i === 0} onClick={() => mover(a.id, -1)} title="Subir" aria-label={`Subir ${a.nome}`}>
+              <Icone nome="seta" className="h-4 w-4 -rotate-90" />
+            </button>
+            <button type="button" className={seta} disabled={movendo || i === abas.length - 1} onClick={() => mover(a.id, 1)} title="Descer" aria-label={`Descer ${a.nome}`}>
+              <Icone nome="seta" className="h-4 w-4 rotate-90" />
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
