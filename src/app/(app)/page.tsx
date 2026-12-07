@@ -5,10 +5,9 @@ import { Cartao, Titulo } from "@/components/ui";
 import { ROTULOS, brl, data, hojeISO, linkWhats, pct } from "@/lib/format";
 import { AtualizarSozinho } from "@/components/atualizar";
 import { perfilAtual } from "@/lib/perfil";
-import { situacaoPrazo } from "@/lib/pcp";
+import { STATUS_PCP, situacaoPrazo, statusPcp, textoDias } from "@/lib/pcp";
 import { Icone, type NomeDoIcone } from "@/components/icones";
 import { avisosDoProcesso } from "@/lib/processo-avisos";
-import { PrioridadeProducao } from "./prioridade-producao";
 
 export default async function PainelPage() {
   await connection(); // a data de hoje muda: a tela é sempre montada na hora
@@ -30,7 +29,7 @@ export default async function PainelPage() {
     supabase.from("orcamentos_resumo").select("total").eq("status", "enviado"),
     supabase.from("pedido_marcos").select("id", { count: "exact", head: true }).is("realizado", null).in("tipo", ["medicao", "entrega", "montagem", "vistoria"]).gte("previsto", hoje).lte("previsto", daqui7),
     supabase.from("pedidos_resumo").select("total").gte("criado_em", hojeISO(-6)).neq("status", "cancelado"),
-    supabase.from("ordens_producao").select("status_pcp, entrega_limite").neq("status_pcp", "FIN"),
+    supabase.from("ordens_producao").select("id, os, cliente_nome, status_pcp, entrega_limite").neq("status_pcp", "FIN"),
     supabase.from("pedido_marcos").select("tipo").is("realizado", null).in("tipo", ["medicao", "entrega", "montagem", "vistoria"]).eq("previsto", hoje),
   ]);
 
@@ -69,8 +68,20 @@ export default async function PainelPage() {
 
   const [destaque, ...resto] = cards;
 
-  // prioridade de produção: lista curta, em ordem, editada aqui mesmo no Painel
-  const { data: prioridades } = await supabase.from("prioridade_producao").select("id, texto").order("posicao").order("criado_em");
+  // resumo da produção: serviços em andamento por fase da legenda, atrasados e vencendo na semana
+  const FASES_PRODUCAO = ["Comercial", "Projeto", "Fábrica", "Obra", "Parado"] as const;
+  const producaoPorFase = FASES_PRODUCAO.map((fase) => {
+    const daFase = ordensAtivas.filter((o) => statusPcp(o.status_pcp).fase === fase);
+    const etapas = STATUS_PCP.filter((st) => st.fase === fase)
+      .map((st) => ({ nome: st.nome, n: daFase.filter((o) => statusPcp(o.status_pcp).sigla === st.sigla).length }))
+      .filter((e) => e.n > 0);
+    return { fase, total: daFase.length, etapas };
+  });
+  const prazosProducao = ordensAtivas.map((o) => ({ o, p: situacaoPrazo(o, hoje) }));
+  const producaoAtrasada = prazosProducao
+    .filter((x) => x.p.tipo === "atrasada")
+    .sort((a, b) => (a.p.dias ?? 0) - (b.p.dias ?? 0));
+  const producaoProxima = prazosProducao.filter((x) => x.p.tipo === "proxima").length;
 
   // pedidos para dar atenção: datas limite vencendo, situações com prazo vencido e pastas devolvidas (os seus primeiro)
   const eu = (await perfilAtual())?.user_id ?? null;
@@ -194,7 +205,43 @@ export default async function PainelPage() {
           </div>
         </section>
       )}
-      <PrioridadeProducao itens={prioridades ?? []} />
+      <section className="mb-6">
+        <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-violeta">Como está a produção</h2>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+          {producaoPorFase.map((f) => (
+            <Link key={f.fase} href="/producao" className="group">
+              <Cartao className="h-full p-4! transition group-hover:border-laranja/60">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">{f.fase}</div>
+                <div className="mt-1 font-mono text-lg font-semibold text-stone-900">{f.total}</div>
+                <div className="text-xs text-stone-500">{f.etapas.length ? f.etapas.map((e) => `${e.n} ${e.nome.toLowerCase()}`).join(" · ") : "nenhum serviço"}</div>
+              </Cartao>
+            </Link>
+          ))}
+          <Link href="/producao" className="group">
+            <Cartao className="h-full p-4! transition group-hover:border-laranja/60">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Atrasados</div>
+              <div className={`mt-1 font-mono text-lg font-semibold ${producaoAtrasada.length ? "text-laranja" : "text-stone-900"}`}>{producaoAtrasada.length}</div>
+              <div className="text-xs text-stone-500">{producaoProxima ? `${plural(producaoProxima, "vence", "vencem")} em 7 dias` : "nenhum vence em 7 dias"}</div>
+            </Cartao>
+          </Link>
+        </div>
+        {producaoAtrasada.length > 0 && (
+          <Cartao className="filete mt-3">
+            <ul className={lista}>
+              {producaoAtrasada.slice(0, 5).map(({ o, p }) => (
+                <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <Link href={`/producao/${o.id}`} className="text-stone-800 transition hover:text-ciano">
+                    {o.os && <span className="font-mono font-semibold text-violeta">{o.os}</span>} {o.cliente_nome ?? "Cliente"}
+                    <span className="text-stone-500"> · {statusPcp(o.status_pcp).nome.toLowerCase()}</span>
+                  </Link>
+                  <span className="text-xs font-semibold text-laranja">{textoDias(p.dias ?? 0)}</span>
+                </li>
+              ))}
+            </ul>
+            {producaoAtrasada.length > 5 && <Link href="/producao" className="mt-2 block text-xs font-semibold text-laranja hover:underline">Ver todos os {producaoAtrasada.length} atrasados</Link>}
+          </Cartao>
+        )}
+      </section>
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {atalhos.map((a, i) => (
           <Link
