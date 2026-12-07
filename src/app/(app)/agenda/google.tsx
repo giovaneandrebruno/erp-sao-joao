@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { Botao, Campo, Erro, inputCls } from "@/components/ui";
 import { avisar } from "@/components/acoes";
+import { JanelaBotao } from "@/components/janela";
 import { CORES_AGENDA } from "@/lib/cores-agenda";
 import { adicionarAgenda, editarAgenda, ligarGoogleGeral } from "./actions";
 
@@ -24,15 +25,81 @@ function EscolherCor({ atual, nome = "cor" }: { atual?: string; nome?: string })
   );
 }
 
-/** Passo a passo para achar o endereço secreto no Google Agenda. */
+const linkConfig = "https://calendar.google.com/calendar/r/settings";
+const linkCls = "font-medium text-violeta hover:underline";
+
+/** Explicação completa, em linguagem simples, de como conectar uma agenda do Google. */
+function ComoConectar({ botao }: { botao: string }) {
+  const passo = "flex flex-col gap-1";
+  const titulo = "font-semibold text-stone-800";
+  return (
+    <div className="flex flex-col gap-5 text-sm text-stone-700">
+      <p>O sistema mostra os compromissos de um Google Agenda usando um <b>endereço secreto</b> que o próprio Google dá. É só copiar esse endereço e colar aqui. Leva uns 2 minutos.</p>
+
+      <div className="rounded-lg bg-stone-50 p-4">
+        <div className={titulo}>Antes de começar</div>
+        <ul className="mt-1.5 list-disc space-y-1 pl-5">
+          <li>Faça pelo <b>computador</b>. No aplicativo do celular essa opção não aparece.</li>
+          <li>Entre na conta Google (Gmail) <b>da pessoa dona da agenda</b>. Ex.: para a agenda da Andreina, entre no Gmail da Andreina.</li>
+          <li>Não precisa deixar a agenda pública nem compartilhar com ninguém.</li>
+        </ul>
+      </div>
+
+      <ol className="flex flex-col gap-4">
+        <li className={passo}>
+          <span className={titulo}>1. Abra as configurações do Google Agenda</span>
+          <span>Clique aqui: <a href={linkConfig} target="_blank" rel="noreferrer" className={linkCls}>abrir configurações do Google Agenda</a>. Ou, dentro do Google Agenda, clique na <b>engrenagem</b> lá em cima, à direita, e depois em <b>Configurações</b>.</span>
+        </li>
+        <li className={passo}>
+          <span className={titulo}>2. Escolha a agenda</span>
+          <span>Na coluna da esquerda, procure o título <b>Configurações das minhas agendas</b> e clique no nome da agenda (normalmente é o nome da pessoa).</span>
+        </li>
+        <li className={passo}>
+          <span className={titulo}>3. Desça até “Integrar agenda”</span>
+          <span>Role a página para baixo até a parte <b>Integrar agenda</b>. Ali aparecem vários códigos. O que serve é o último: <b>Endereço secreto no formato iCal</b>.</span>
+        </li>
+        <li className={passo}>
+          <span className={titulo}>4. Copie o endereço secreto</span>
+          <span>Clique no botão de <b>copiar</b> ao lado dele (dois quadradinhos). Se aparecer só bolinhas, clique no <b>olho</b> para mostrar e depois copie.</span>
+          <span className="text-xs text-stone-500">Ele começa com https://calendar.google.com/calendar/ical/ e termina com basic.ics.</span>
+        </li>
+        <li className={passo}>
+          <span className={titulo}>5. Cole aqui no sistema</span>
+          <span>Feche esta explicação, cole o endereço no campo <b>Endereço secreto no formato iCal</b>, escreva o nome, escolha a cor e clique em <b>{botao}</b>. Se estiver certo, os compromissos aparecem na hora.</span>
+        </li>
+      </ol>
+
+      <div className="rounded-lg bg-stone-50 p-4">
+        <div className={titulo}>Não deu certo?</div>
+        <ul className="mt-1.5 list-disc space-y-1 pl-5">
+          <li><b>Não use</b> o “ID da agenda”, o “Endereço público” nem o link da barra do navegador. Só o <b>Endereço secreto no formato iCal</b> funciona.</li>
+          <li>Se o endereço secreto não aparece, a agenda pode ser de outra pessoa (só compartilhada com você). Entre no Gmail do dono dela e faça de novo.</li>
+          <li>Em conta de e-mail de empresa (Google Workspace), o administrador pode ter desligado essa opção. Peça para ele liberar.</li>
+          <li>Compromisso novo pode levar alguns minutos para aparecer, porque o Google demora um pouco para atualizar.</li>
+        </ul>
+      </div>
+
+      <p className="text-xs text-stone-500">Cuidado: quem tiver o endereço secreto consegue ver os compromissos. Não mande para fora da empresa. Se ele vazar, no mesmo lugar do Google clique em <b>Redefinir</b> e cole o endereço novo em <b>Configurar agenda</b>.</p>
+    </div>
+  );
+}
+
+/** Passo a passo curto para achar o endereço secreto, com botão para a explicação completa. */
 export function ComoPegarLink({ botao }: { botao: string }) {
   return (
-    <ol className="list-decimal space-y-1.5 rounded-lg bg-stone-50 p-4 pl-8 text-sm text-stone-700">
-      <li>No computador, entre no Gmail da pessoa e abra <a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noreferrer" className="font-medium text-violeta hover:underline">as configurações do Google Agenda</a>.</li>
-      <li>Na coluna da esquerda, em <b>Configurações das minhas agendas</b>, clique no nome da agenda.</li>
-      <li>Desça até <b>Integrar agenda</b> e copie o <b>Endereço secreto no formato iCal</b>.</li>
-      <li>Cole o endereço abaixo e clique em <b>{botao}</b>.</li>
-    </ol>
+    <div className="flex flex-col gap-2 rounded-lg bg-stone-50 p-4">
+      <ol className="list-decimal space-y-1.5 pl-4 text-sm text-stone-700">
+        <li>No computador, entre no Gmail da pessoa e abra <a href={linkConfig} target="_blank" rel="noreferrer" className={linkCls}>as configurações do Google Agenda</a>.</li>
+        <li>Na coluna da esquerda, em <b>Configurações das minhas agendas</b>, clique no nome da agenda.</li>
+        <li>Desça até <b>Integrar agenda</b> e copie o <b>Endereço secreto no formato iCal</b>.</li>
+        <li>Cole o endereço abaixo e clique em <b>{botao}</b>.</li>
+      </ol>
+      <div>
+        <JanelaBotao rotulo="Como conectar? Ver passo a passo completo" titulo="Como conectar uma agenda nova" descricao="Onde pegar o endereço secreto no Google Agenda e como colar aqui." variante="link" icone={null} largura="md" aviso={null}>
+          <ComoConectar botao={botao} />
+        </JanelaBotao>
+      </div>
+    </div>
   );
 }
 
